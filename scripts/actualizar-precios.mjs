@@ -31,11 +31,11 @@ export function toText(html) {
 export function parse(html) {
   const text = toText(html);
   // "semana del 31 de octubre al 06 de noviembre del 2026"
-  let m = text.match(/semana\s+(?:del?\s+)?(\d{1,2})(?:\s+(?:de\s+)?([a-záéíóú]+))?\s+(?:al|a|hasta\s+el)\s+(\d{1,2})\s+(?:de\s+)?([a-záéíóú]+)\s*,?\s*(?:del?\s+)?(\d{4})/i);
+  let m = text.match(/semana\s+(?:del?\s+)?(\d{1,2})(?:\s+(?:de\s+)?([a-záéíóú]+))?\s+(?:al|a|hasta\s+el)[\s\-–—.:]*(\d{1,2})[\s\-–—.]+(?:de\s+)?([a-záéíóú]+)\s*,?\s*(?:del?\s+)?(\d{4})/i);
   if (m && m[2] && !MESES[m[2].toLowerCase()]) m = null;
   if (!m) {
     // Formato numérico: "semana del 07/11 al 13/11/2026"
-    const n = text.match(/semana\s+(?:del?\s+)?(\d{1,2})\/(\d{1,2})(?:\/\d{2,4})?\s+(?:al|a)\s+(\d{1,2})\/(\d{1,2})\/(\d{4})/i);
+    const n = text.match(/semana\s+(?:del?\s+)?(\d{1,2})\/(\d{1,2})(?:\/\d{2,4})?\s+(?:al|a)[\s\-–—]*(\d{1,2})\/(\d{1,2})\/(\d{4})/i);
     if (n) {
       const names = Object.keys(MESES);
       m = [n[0], n[1], names.find(k => MESES[k] === +n[2]), n[3], names.find(k => MESES[k] === +n[4]), n[5]];
@@ -52,7 +52,16 @@ export function parse(html) {
   if (!startMonth || !endMonth) throw new Error('Mes desconocido: ' + m[0]);
   let year = +m[5];
   if (startMonth > endMonth) year -= 1; // semana que cruza de diciembre a enero
-  const start = `${year}-${pad(startMonth)}-${pad(+m[1])}`;
+  let start = `${year}-${pad(startMonth)}-${pad(+m[1])}`;
+  // La semana del MICM va de sábado a viernes. Si la página trae un error en la fecha
+  // de inicio (ej. "del 27 noviembre al -04 de diciembre"), se calcula desde el viernes final.
+  const end = new Date(Date.UTC(+m[5], endMonth - 1, +m[3], 12));
+  if (end.getUTCDay() === 5) {
+    const sat = new Date(end.getTime() - 6 * 864e5);
+    const fixed = `${sat.getUTCFullYear()}-${pad(sat.getUTCMonth() + 1)}-${pad(sat.getUTCDate())}`;
+    if (fixed !== start) console.warn(`Aviso: la página dice inicio ${start}; uso ${fixed} (sábado antes del viernes ${m[3]}).`);
+    start = fixed;
+  }
 
   // Bloque de precios: lo que sigue a la frase de la semana
   const block = text.slice(m.index, m.index + 1500);
