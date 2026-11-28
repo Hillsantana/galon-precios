@@ -25,13 +25,16 @@ export function toText(html) {
     .replace(/&nbsp;|&#160;/g, ' ').replace(/&amp;/g, '&')
     .replace(/&oacute;/g, 'ó').replace(/&eacute;/g, 'é').replace(/&iacute;/g, 'í').replace(/&aacute;/g, 'á').replace(/&uacute;/g, 'ú')
     .replace(/&#(\d+);/g, (_, d) => String.fromCharCode(+d))
+    .replace(/[\u200B-\u200D\u2060\uFEFF\u00AD]/g, '')        // caracteres invisibles
+    .replace(/[\u2010-\u2015\u2212\uFE58\uFE63\uFF0D]/g, '-')   // guiones raros
+    .normalize('NFC')
     .replace(/\s+/g, ' ');
 }
 
 export function parse(html) {
   const text = toText(html);
   // "semana del 31 de octubre al 06 de noviembre del 2026"
-  let m = text.match(/semana\s+(?:del?\s+)?(\d{1,2})(?:\s+(?:de\s+)?([a-záéíóú]+))?\s+(?:al|a|hasta\s+el)[\s\-–—.:]*(\d{1,2})[\s\-–—.]+(?:de\s+)?([a-záéíóú]+)\s*,?\s*(?:del?\s+)?(\d{4})/i);
+  let m = text.match(/semana\s+(?:del?\s+)?(\d{1,2})(?:[^\da-záéíóú]{1,6}(?:de\s+)?([a-záéíóú]+))?[^\da-záéíóú]{1,6}(?:al|a|hasta\s+el)[^\d]{0,8}?(\d{1,2})[^\da-záéíóú]{1,8}(?:de\s+)?([a-záéíóú]+)\s*,?\s*(?:del?\s+)?(\d{4})/i);
   if (m && m[2] && !MESES[m[2].toLowerCase()]) m = null;
   if (!m) {
     // Formato numérico: "semana del 07/11 al 13/11/2026"
